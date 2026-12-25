@@ -1,8 +1,6 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
@@ -12,10 +10,15 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // PostgreSQL handles enums as check constraints in Laravel
-        // We need to drop the old constraint and add a new one
-        DB::statement('ALTER TABLE units DROP CONSTRAINT IF EXISTS units_unit_type_check');
-        DB::statement("ALTER TABLE units ADD CONSTRAINT units_unit_type_check CHECK (unit_type IN ('flat', 'shop', 'office', 'plot'))");
+        $driver = DB::getDriverName();
+
+        if ($driver === 'pgsql') {
+            DB::statement('ALTER TABLE units DROP CONSTRAINT IF EXISTS units_unit_type_check');
+            DB::statement("ALTER TABLE units ADD CONSTRAINT units_unit_type_check CHECK (unit_type IN ('flat', 'shop', 'office', 'plot'))");
+        } elseif ($driver === 'mysql') {
+            DB::statement("ALTER TABLE units MODIFY COLUMN unit_type ENUM('flat', 'shop', 'office', 'plot') NOT NULL DEFAULT 'flat'");
+        }
+        // SQLite in-memory tests do not support ALTER TABLE ... DROP CONSTRAINT
     }
 
     /**
@@ -23,7 +26,13 @@ return new class extends Migration
      */
     public function down(): void
     {
-        DB::statement('ALTER TABLE units DROP CONSTRAINT IF EXISTS units_unit_type_check');
-        DB::statement("ALTER TABLE units ADD CONSTRAINT units_unit_type_check CHECK (unit_type IN ('flat', 'shop', 'office'))");
+        $driver = DB::getDriverName();
+
+        if ($driver === 'pgsql') {
+            DB::statement('ALTER TABLE units DROP CONSTRAINT IF EXISTS units_unit_type_check');
+            DB::statement("ALTER TABLE units ADD CONSTRAINT units_unit_type_check CHECK (unit_type IN ('flat', 'shop', 'office'))");
+        } elseif ($driver === 'mysql') {
+            DB::statement("ALTER TABLE units MODIFY COLUMN unit_type ENUM('flat', 'shop', 'office') NOT NULL DEFAULT 'flat'");
+        }
     }
 };
