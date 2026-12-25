@@ -7,6 +7,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class UserResource extends JsonResource
 {
     /**
+     * Disable wrapping for this resource.
+     *
+     * @var string|null
+     */
+    public static $wrap = null;
+
+    /**
      * Transform the resource into an array.
      *
      * @param  \Illuminate\Http\Request  $request
@@ -15,8 +22,14 @@ class UserResource extends JsonResource
     public function toArray($request)
     {
         return [
-            'name' => $this->name,
-            'email' => $this->email,
+            'id'           => $this->id,
+            'name'         => $this->name,
+            'email'        => $this->email,
+            'phone'        => $this->phone,
+            'avatar'       => $this->avatar,
+            'is_superadmin'=> (bool)$this->is_superadmin,
+            'license_id'   => $this->license_id,
+            'societies'    => $this->societies,
         ];
     }
 }
