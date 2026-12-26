@@ -7,13 +7,28 @@ use Illuminate\Foundation\Testing\WithFaker;
 use Tests\TestCase;
 use App\Models\User;
 use App\Models\Society;
-use App\Models\Country;
-use App\Models\State;
-use App\Models\City;
 
 class SocietyModuleTest extends TestCase
 {
     use RefreshDatabase, WithFaker;
+
+    private function createSociety(User $user, array $overrides = []): Society
+    {
+        $data = array_merge([
+            'name' => 'Society Name',
+            'address' => 'This is the address.',
+            'contact' => 9983045201,
+            'description' => 'This is the description.',
+            'country' => 105,
+            'state' => 29,
+            'city' => 1306,
+            'postcode' => 302012,
+        ], $overrides);
+
+        $this->actingAs($user)->post('/api/societies', $data)->assertStatus(200);
+
+        return Society::latest('id')->firstOrFail();
+    }
 
     /**
      * php artisan test --filter SocietyModuleTest
@@ -24,11 +39,11 @@ class SocietyModuleTest extends TestCase
     {
         $this->withoutExceptionHandling();
 
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $response = $this->actingAs($user)->get('/society/create');
 
         $response->assertStatus(200);
-        $response->assertSee("Add society");
+        $response->assertSee("Create society");
     }
 
     /**
@@ -39,7 +54,7 @@ class SocietyModuleTest extends TestCase
     {
         $this->withoutExceptionHandling();
 
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
         $response = $this->actingAs($user)->get('/society/list');
 
         $response->assertStatus(200);
@@ -54,8 +69,7 @@ class SocietyModuleTest extends TestCase
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
 
         $data = [
             'name' => 'Society Name',
@@ -68,13 +82,11 @@ class SocietyModuleTest extends TestCase
             'postcode' => 302012,
         ];
 
-        // 2. Action
         $response = $this->actingAs($user)->post('/api/societies', $data);
 
-        // 3. Assert
         $this->assertDatabaseHas('societies', $data);
 
-        $society = Society::find(1);
+        $society = Society::latest('id')->firstOrFail();
 
         $this->assertEquals('Society Name', $society->name);
         $this->assertEquals('This is the address.', $society->address);
@@ -85,56 +97,40 @@ class SocietyModuleTest extends TestCase
         $this->assertEquals(1306, $society->city);
         $this->assertEquals(302012, $society->postcode);
 
-        // Expected Status : 200
         $response->assertStatus(200);
-
     }
 
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > A user can create a society
      */
     public function test_authenticated_user_can_disable_society()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
+        $society = $this->createSociety($user);
 
-        $id = Society::get()->random()->id;
+        $response = $this->actingAs($user)->get(route('societies.disable', $society->id));
 
-        // 2. Action
-        $response = $this->actingAs($user)->get(route('societies.disable', $id));
-
-        // Expected Status : 200
         $response->assertStatus(200);
-
-        // Expected JSON Response
         $response->assertSee("Record disabled successfully.");
     }
 
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > A user can create a society
      */
     public function test_authenticated_user_can_enable_society()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
+        $society = $this->createSociety($user);
 
-        $id = Society::get()->random()->id;
+        $response = $this->actingAs($user)->get(route('societies.enable', $society->id));
 
-        // 2. Action
-        $response = $this->actingAs($user)->get(route('societies.enable', $id));
-
-        // Expected Status : 200
         $response->assertStatus(200);
-
-        // Expected JSON Response
         $response->assertSee("Record enabled successfully.");
     }
 
@@ -143,14 +139,12 @@ class SocietyModuleTest extends TestCase
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > We are testing that a logged in/authenticated user can create a society from the API
      */
     public function test_authenticated_user_can_create_society_api()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
 
         $data = [
             'name' => 'Society Name',
@@ -163,13 +157,11 @@ class SocietyModuleTest extends TestCase
             'postcode' => 302012,
         ];
 
-        // 2. Action
         $response = $this->actingAs($user)->post('/api/societies', $data);
 
-        // 3. Assert
         $this->assertDatabaseHas('societies', $data);
 
-        $society = Society::find(1);
+        $society = Society::latest('id')->firstOrFail();
 
         $this->assertEquals('Society Name', $society->name);
         $this->assertEquals('This is the address.', $society->address);
@@ -180,10 +172,7 @@ class SocietyModuleTest extends TestCase
         $this->assertEquals(1306, $society->city);
         $this->assertEquals(302012, $society->postcode);
 
-        // Expected Status : 200
         $response->assertStatus(200);
-
-        // Expected JSON Response
         $response->assertJson([
             'success' => true,
             'message' => "Record created successfully.",
@@ -193,30 +182,26 @@ class SocietyModuleTest extends TestCase
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > We are testing that a logged in/authenticated user can update a society from the API
      */
     public function test_authenticated_user_can_update_society_api()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
+        $society = $this->createSociety($user);
 
-        $id = Society::get()->random()->id;
-
-        // 2. Action
         $data = [
-            'name' => 'Society Name',
-            'address' => 'This is the address.',
+            'name' => 'Updated Society Name',
+            'address' => 'This is the updated address.',
             'contact' => 9983045201,
-            'description' => 'This is the description.',
+            'description' => 'This is the updated description.',
             'country' => 105,
             'state' => 29,
             'city' => 1306,
             'postcode' => 302012,
         ];
 
-        $this->actingAs($user)->put(route('societies.update', $id), $data)
+        $this->actingAs($user)->put(route('societies.update', $society->id), $data)
             ->assertStatus(200)
             ->assertJson([
                 'success' => true,
@@ -227,22 +212,17 @@ class SocietyModuleTest extends TestCase
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > A authenticated user can create a society
      */
     public function test_authenticated_user_can_see_society_list_api()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
+        $this->createSociety($user);
 
-        // 2. Action
         $response = $this->actingAs($user)->get('/api/societies');
 
-        // Expected Status : 200
         $response->assertStatus(200);
-
-        // Expected JSON Response
         $response->assertJson([
             'success' => true,
             'message' => "Records retrieved successfully.",
@@ -252,19 +232,15 @@ class SocietyModuleTest extends TestCase
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > A authenticated user can view a society details
      */
     public function test_authenticated_user_can_view_a_society_details_api()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
+        $society = $this->createSociety($user);
 
-        $id = Society::get()->random()->id;
-
-        // 2. Action
-        $response = $this->actingAs($user)->get(route('societies.show', $id));
+        $response = $this->actingAs($user)->get(route('societies.show', $society->id));
 
         $response
             ->assertStatus(200)
@@ -277,17 +253,15 @@ class SocietyModuleTest extends TestCase
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > A authenticated user can enable a society
      */
     public function test_authenticated_user_can_enable_society_api()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
+        $society = $this->createSociety($user);
 
-        // 2. Action
-        $response = $this->actingAs($user)->get(route('societies.enable', 1));
+        $response = $this->actingAs($user)->get(route('societies.enable', $society->id));
 
         $response
             ->assertStatus(200)
@@ -300,17 +274,15 @@ class SocietyModuleTest extends TestCase
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > A authenticated user can disable a society
      */
     public function test_authenticated_user_can_disable_society_api()
     {
         $this->withoutExceptionHandling();
 
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
+        $user = User::factory()->create();
+        $society = $this->createSociety($user);
 
-        // 2. Action
-        $response = $this->actingAs($user)->get(route('societies.disable', 1));
+        $response = $this->actingAs($user)->get(route('societies.disable', $society->id));
 
         $response
             ->assertStatus(200)
@@ -323,19 +295,15 @@ class SocietyModuleTest extends TestCase
     /**
      * For running this specific test.
      * php artisan test --filter SocietyModuleTest
-     * > A authenticated user can disable a society
      */
     public function test_authenticated_user_can_delete_society_api()
     {
         $this->withoutExceptionHandling();
-        
-        // 1. Because we are authenticating with sanctrum.
-        $user = \App\Models\User::factory()->create();
 
-        $id = Society::get()->random()->id;
+        $user = User::factory()->create();
+        $society = $this->createSociety($user);
 
-        // 2. Action
-        $response = $this->actingAs($user)->delete(route('societies.destroy', $id));
+        $response = $this->actingAs($user)->delete(route('societies.destroy', $society->id));
 
         $response
             ->assertStatus(200)
@@ -344,5 +312,4 @@ class SocietyModuleTest extends TestCase
                 'message' => "Record deleted successfully.",
             ]);
     }
-    
 }
