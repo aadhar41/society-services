@@ -3,6 +3,7 @@
 namespace App\Domain\Audit\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Domain\Shared\Traits\HasSocietyScope;
 
 /**
  * ActivityLog — Full audit trail for all model changes.
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ActivityLog extends Model
 {
+    use HasSocietyScope;
+    
     protected $fillable = [
         'society_id', 'user_id', 'action', 'model_type', 'model_id',
         'old_values', 'new_values', 'ip_address', 'user_agent',
